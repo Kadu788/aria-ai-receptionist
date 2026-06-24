@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Aria – Dental AI Receptionist Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0a1628 0%, #0d2137 50%, #0a1628 100%);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 20px;
+  }
+  .phone {
+    width: 100%; max-width: 390px; height: 720px; background: #0f1f35;
+    border-radius: 40px; border: 1px solid #1e3a52; display: flex;
+    flex-direction: column; overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(126,200,200,0.1);
+  }
+  .header {
+    background: linear-gradient(135deg, #0d2a3f, #0a1e30);
+    padding: 20px 20px 0; border-bottom: 1px solid #1e3a52; flex-shrink: 0;
+  }
+  .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: linear-gradient(135deg, #7EC8C8, #4aa8a8);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(126,200,200,0.2);
+  }
+  .header-info { flex: 1; }
+  .agent-name { color: #e8f4f4; font-size: 15px; font-weight: 600; letter-spacing: 0.3px; }
+  .status { color: #7EC8C8; font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; display: inline-block; animation: pulse 2s ease infinite; }
+  .tabs { display: flex; gap: 4; }
+  .tab {
+    flex: 1; padding: 8px 0; border: none; cursor: pointer;
+    background: transparent; color: #4d7a8a; font-size: 12px;
+    font-family: inherit; border-bottom: 2px solid transparent; transition: all 0.2s;
+  }
+  .tab.active { color: #7EC8C8; border-bottom-color: #7EC8C8; font-weight: 600; }
+  .messages { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-thumb { background: #1e3a52; border-radius: 2px; }
+  .msg-wrap { display: flex; flex-direction: column; }
+  .msg-wrap.user { align-items: flex-end; }
+  .msg-wrap.assistant { align-items: flex-start; }
+  .bubble {
+    max-width: 82%; padding: 10px 14px; font-size: 14px;
+    line-height: 1.5; animation: fadeUp 0.3s ease forwards;
+  }
+  .bubble.user {
+    background: linear-gradient(135deg, #7EC8C8, #5ab8b8); color: #0a1628;
+    border-radius: 18px 18px 4px 18px;
+  }
+  .bubble.assistant {
+    background: rgba(255,255,255,0.06); color: #d4eaea;
+    border: 1px solid rgba(126,200,200,0.12); border-radius: 18px 18px 18px 4px;
+  }
+  .time { color: #2d5a6a; font-size: 10px; margin-top: 3px; padding: 0 4px; }
+  .typing-wrap { display: flex; align-items: flex-start; }
+  .typing {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(126,200,200,0.12);
+    border-radius: 18px 18px 18px 4px; padding: 12px 16px;
+    display: flex; gap: 4px; align-items: center;
+  }
+  .typing span { width: 7px; height: 7px; border-radius: 50%; background: #7EC8C8; animation: bounce 1.2s ease-in-out infinite; }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  .quick-replies { padding: 0 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .quick-btn {
+    padding: 6px 12px; border-radius: 20px; background: transparent; color: #7EC8C8;
+    border: 1px solid rgba(126,200,200,0.3); font-size: 12px; cursor: pointer;
+    font-family: inherit; transition: all 0.2s;
+  }
+  .quick-btn:hover { background: #7EC8C8; color: #0a1628; transform: translateY(-1px); }
+  .input-area {
+    padding: 12px 14px 20px; border-top: 1px solid #1e3a52;
+    display: flex; gap: 8px; flex-shrink: 0;
+  }
+  .input-field {
+    flex: 1; padding: 10px 14px; border-radius: 20px;
+    background: rgba(255,255,255,0.06); border: 1px solid #1e3a52;
+    color: #d4eaea; font-size: 14px; outline: none; font-family: inherit;
+    caret-color: #7EC8C8; transition: border-color 0.2s;
+  }
+  .input-field:focus { border-color: rgba(126,200,200,0.3); }
+  .input-field::placeholder { color: #2d5a6a; }
+  .send-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: none;
+    background: #1e3a52; color: #2d5a6a; font-size: 16px; cursor: default;
+    transition: all 0.2s; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .send-btn.active { background: #7EC8C8; color: #0a1628; cursor: pointer; }
+  .send-btn.active:hover { background: #5ab8b8; }
+  /* Booking confirmation card */
+  .booking-card {
+    background: linear-gradient(135deg, rgba(126,200,200,0.15), rgba(74,168,168,0.1));
+    border: 1px solid rgba(126,200,200,0.4); border-radius: 16px;
+    padding: 16px; max-width: 90%; animation: fadeUp 0.4s ease forwards;
+  }
+  .booking-card-title { color: #7EC8C8; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+  .booking-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .booking-label { color: #4d7a8a; min-width: 60px; }
+  .booking-value { color: #e8f4f4; font-weight: 500; }
+  .booking-status {
+    margin-top: 12px; padding: 8px 12px; border-radius: 20px;
+    background: rgba(74,222,128,0.15); border: 1px solid rgba(74,222,128,0.3);
+    color: #4ade80; font-size: 12px; font-weight: 600; text-align: center;
+  }
+  /* Toast notification */
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: #0f2a1a; border: 1px solid #4ade80; border-radius: 12px;
+    padding: 12px 20px; color: #4ade80; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 8px; z-index: 100;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  /* Info panel */
+  .info-panel { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .info-card {
+    background: rgba(255,255,255,0.04); border-radius: 12px; padding: 14px 16px;
+    border: 1px solid #1e3a52; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .info-icon { font-size: 20px; }
+  .info-label { color: #4d7a8a; font-size: 11px; margin-bottom: 3px; }
+  .info-value { color: #d4eaea; font-size: 14px; line-height: 1.4; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .tag { padding: 4px 10px; border-radius: 20px; background: rgba(126,200,200,0.1); color: #7EC8C8; font-size: 12px; border: 1px solid rgba(126,200,200,0.2); }
+  /* Book panel */
+  .book-panel { flex: 1; overflow-y: auto; padding: 16px 14px; }
+  .book-title { color: #7EC8C8; font-size: 14px; margin-bottom: 14px; font-weight: 600; }
+  .slot-btn {
+    width: 100%; padding: 14px 16px; margin-bottom: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid #1e3a52;
+    border-radius: 12px; color: #d4eaea; font-size: 14px; cursor: pointer;
+    font-family: inherit; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s;
+  }
+  .slot-btn:hover { border-color: #7EC8C8; background: rgba(126,200,200,0.08); }
+  .slot-arrow { color: #7EC8C8; font-size: 12px; }
+  .slot-note { margin-top: 6px; padding: 12px 16px; border-radius: 12px; background: rgba(126,200,200,0.06); border: 1px solid rgba(126,200,200,0.15); color: #4d7a8a; font-size: 12px; text-align: center; }
+  .demo-badge {
+    position: fixed; top: 16px; right: 16px;
+    background: rgba(126,200,200,0.15); border: 1px solid rgba(126,200,200,0.3);
+    color: #7EC8C8; font-size: 11px; padding: 6px 12px; border-radius: 20px;
+    font-family: inherit; font-weight: 600;
+  }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+</style>
+</head>
+<body>
+
+<!-- ── CONFIGURATION — fill these in ─────────────────────── -->
+<script>
+const CONFIG = {
+  practiceName:    "Bright Smiles Dental",
+  practiceEmail:   "YOUR_PRACTICE_EMAIL@gmail.com", // ← practice receives bookings here
+  practicePhone:   "0113 000 0000",
+  practiceAddress: "123 High Street, Leeds LS1 1AA",
+  practiceHours:   "Mon–Fri 8:30am–6pm, Sat 9am–2pm",
+  slots: [
+    "Tomorrow at 10:00am",
+    "Thursday at 2:30pm",
+    "Friday at 9:00am",
+    "Monday at 11:15am"
+  ],
+  // EmailJS config — sign up free at emailjs.com
+  emailjs: {
+    publicKey:   "YOUR_EMAILJS_PUBLIC_KEY",   // ← from EmailJS dashboard
+    serviceId:   "YOUR_SERVICE_ID",           // ← e.g. "service_abc123"
+    templateId:  "YOUR_TEMPLATE_ID"           // ← e.g. "template_abc123"
+  }
+};
+</script>
+
+<div class="demo-badge">🎯 Live Demo</div>
+<div class="toast" id="toast">✅ Practice notified — email sent!</div>
+
+<div class="phone">
+  <div class="header">
+    <div class="header-top">
+      <div class="avatar">🦷</div>
+      <div class="header-info">
+        <div class="agent-name">Aria · AI Receptionist</div>
+        <div class="status"><span class="dot"></span><span id="practice-name-header"></span></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('chat',this)">💬 Chat</button>
+      <button class="tab" onclick="switchTab('info',this)">ℹ️ Info</button>
+      <button class="tab" onclick="switchTab('book',this)">📅 Book</button>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="panel-chat" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+    <div class="messages" id="messages">
+      <div class="msg-wrap assistant">
+        <div class="bubble assistant" id="welcome-msg"></div>
+        <div class="time" id="first-time"></div>
+      </div>
+    </div>
+    <div class="quick-replies" id="quick-replies">
+      <button class="quick-btn" onclick="sendQuick(this)">Book an appointment</button>
+      <button class="quick-btn" onclick="sendQuick(this)">Opening hours?</button>
+      <button class="quick-btn" onclick="sendQuick(this)">How much is a checkup?</button>
+      <button class="quick-btn" onclick="sendQuick(this)">I have a toothache 🚨</button>
+    </div>
+    <div class="input-area">
+      <input class="input-field" id="input" placeholder="Type a message..." oninput="toggleSend()" onkeydown="if(event.key==='Enter')sendMsg()"/>
+      <button class="send-btn" id="send-btn" onclick="sendMsg()">➤</button>
+    </div>
+  </div>
+
+  <!-- Info -->
+  <div id="panel-info" class="info-panel" style="display:none;">
+    <div class="info-card"><div class="info-icon">🏥</div><div><div class="info-label">Practice</div><div class="info-value" id="info-name"></div></div></div>
+    <div class="info-card"><div class="info-icon">📍</div><div><div class="info-label">Address</div><div class="info-value" id="info-address"></div></div></div>
+    <div class="info-card"><div class="info-icon">📞</div><div><div class="info-label">Phone</div><div class="info-value" id="info-phone"></div></div></div>
+    <div class="info-card"><div class="info-icon">🕐</div><div><div class="info-label">Opening Hours</div><div class="info-value" id="info-hours"></div></div></div>
+    <div class="info-card"><div class="info-icon">🔬</div><div><div class="info-label">Services</div><div class="tags"><span class="tag">Checkups</span><span class="tag">Whitening</span><span class="tag">Invisalign</span><span class="tag">Fillings</span><span class="tag">Root Canal</span><span class="tag">Emergency</span></div></div></div>
+  </div>
+
+  <!-- Book -->
+  <div id="panel-book" class="book-panel" style="display:none;">
+    <div class="book-title">Next Available Slots</div>
+    <div id="slot-list"></div>
+    <div class="slot-note" id="slot-note"></div>
+  </div>
+</div>
+
+<script>
+// ── Init ────────────────────────────────────────────────────
+emailjs.init(CONFIG.emailjs.publicKey);
+document.getElementById('practice-name-header').textContent = CONFIG.practiceName;
+document.getElementById('welcome-msg').innerHTML = `Hi! I'm Aria from <strong>${CONFIG.practiceName}</strong> 👋<br><br>I can help you book an appointment, check our services, or answer any questions. What can I do for you today?`;
+document.getElementById('first-time').textContent = getTime();
+document.getElementById('info-name').textContent    = CONFIG.practiceName;
+document.getElementById('info-address').textContent = CONFIG.practiceAddress;
+document.getElementById('info-phone').textContent   = CONFIG.practicePhone;
+document.getElementById('info-hours').textContent   = CONFIG.practiceHours;
+document.getElementById('slot-note').textContent    = `More slots? Chat with Aria or call ${CONFIG.practicePhone}`;
+
+// Build slot buttons
+CONFIG.slots.forEach(slot => {
+  const btn = document.createElement('button');
+  btn.className = 'slot-btn';
+  btn.innerHTML = `<span>📅 ${slot}</span><span class="slot-arrow">Select →</span>`;
+  btn.onclick = () => bookSlot(slot);
+  document.getElementById('slot-list').appendChild(btn);
+});
+
+// ── Booking state machine ───────────────────────────────────
+let booking = { active: false, slot: '', name: '', phone: '', reason: '', step: 0 };
+
+const STEPS = {
+  0: null, // not booking
+  1: 'name',
+  2: 'phone',
+  3: 'reason'
+};
+
+function startBooking(slot) {
+  booking = { active: true, slot, name: '', phone: '', reason: '', step: 1 };
+  addMessage('assistant', `Perfect choice! 📅 I've reserved **${slot}** for you.\n\nFirst, could I take your **full name**?`);
+}
+
+function handleBookingStep(text) {
+  if (booking.step === 1) {
+    booking.name = text;
+    booking.step = 2;
+    addMessage('assistant', `Thanks ${booking.name}! 😊\n\nWhat's the best **phone number** to reach you on?`);
+  } else if (booking.step === 2) {
+    booking.phone = text;
+    booking.step = 3;
+    addMessage('assistant', `Got it. And lastly — what's the **reason for your visit**?\n\n(e.g. checkup, toothache, whitening consultation)`);
+  } else if (booking.step === 3) {
+    booking.reason = text;
+    booking.step = 0;
+    booking.active = false;
+    confirmBooking();
+  }
+}
+
+function confirmBooking() {
+  // Show booking card in chat
+  const messages = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap assistant';
+
+  const card = document.createElement('div');
+  card.className = 'booking-card';
+  card.innerHTML = `
+    <div class="booking-card-title">📋 Booking Confirmed</div>
+    <div class="booking-row"><span class="booking-label">📅 Slot</span><span class="booking-value">${booking.slot}</span></div>
+    <div class="booking-row"><span class="booking-label">👤 Name</span><span class="booking-value">${booking.name}</span></div>
+    <div class="booking-row"><span class="booking-label">📞 Phone</span><span class="booking-value">${booking.phone}</span></div>
+    <div class="booking-row"><span class="booking-label">🦷 Reason</span><span class="booking-value">${booking.reason}</span></div>
+    <div class="booking-status">✅ Booking received — you'll get an SMS reminder 24hrs before</div>
+  `;
+
+  const time = document.createElement('div');
+  time.className = 'time';
+  time.textContent = getTime();
+
+  wrap.appendChild(card);
+  wrap.appendChild(time);
+  messages.appendChild(wrap);
+  messages.scrollTop = messages.scrollHeight;
+
+  // Send email notification to practice
+  sendBookingEmail();
+}
+
+function sendBookingEmail() {
+  const params = {
+    to_email:      CONFIG.practiceEmail,
+    practice_name: CONFIG.practiceName,
+    patient_name:  booking.name,
+    patient_phone: booking.phone,
+    slot:          booking.slot,
+    reason:        booking.reason,
+    booked_at:     new Date().toLocaleString('en-GB'),
+    reply_to:      CONFIG.practiceEmail,
+  };
+
+  emailjs.send(CONFIG.emailjs.serviceId, CONFIG.emailjs.templateId, params)
+    .then(() => showToast('✅ Practice notified — email sent!', '#4ade80'))
+    .catch(() => showToast('📋 Booking saved — set up EmailJS to auto-notify', '#7EC8C8'));
+}
+
+// ── Toast ───────────────────────────────────────────────────
+function showToast(msg, color) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.color = color;
+  t.style.borderColor = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ── Scripted responses ──────────────────────────────────────
+const responses = {
+  "book":       () => `Of course! I have these slots available:\n\n${CONFIG.slots.map(s=>`📅 ${s}`).join('\n')}\n\nWhich works for you?`,
+  "appointment":() => `Of course! I have these slots available:\n\n${CONFIG.slots.map(s=>`📅 ${s}`).join('\n')}\n\nWhich works for you?`,
+  "hours":      () => `We're open:\n\n🕐 Monday–Friday: 8:30am – 6:00pm\n🕐 Saturday: 9:00am – 2:00pm\n🕐 Sunday: Closed\n\nFor emergencies outside these hours, please call 111.`,
+  "checkup":    () => `A standard checkup is £55, including a full examination and x-rays if needed.\n\nWould you like to book one? We have slots this week! 😊`,
+  "price":      () => `💷 Checkup – from £55\n💷 Whitening – from £350\n💷 Invisalign – from £2,500\n💷 Fillings – from £80\n\nWant to book a free consultation?`,
+  "cost":       () => `💷 Checkup – from £55\n💷 Whitening – from £350\n💷 Invisalign – from £2,500\n💷 Fillings – from £80\n\nWant to book a free consultation?`,
+  "toothache":  () => `Oh no, sorry to hear that! 😟\n\nFor urgent pain we try to fit you in the same day. Please call us on ${CONFIG.practicePhone} so we can get you seen ASAP.\n\nIf we're closed, call NHS 111.`,
+  "emergency":  () => `Please call us directly on ${CONFIG.practicePhone} — we keep emergency slots every day.\n\nIf outside hours, call NHS 111. Are you in pain right now?`,
+  "whitening":  () => `Teeth whitening starts from £350 and takes two appointments.\n\nWould you like to book a free consultation?`,
+  "invisalign": () => `Invisalign starts from £2,500 and usually takes 6–18 months.\n\nShall I book you a free consultation?`,
+  "cancel":     () => `No problem! Can I take your name and appointment date?\n\nI can also add you to our waitlist in case an earlier slot comes up. 😊`,
+  "reschedule": () => `Of course! Can I take your name and current appointment date?\n\nI'll then show you the next available slots.`,
+  "hi":         () => `Hi there! 👋 How can I help you today?\n\nI can book appointments, answer questions, or help with anything regarding ${CONFIG.practiceName}.`,
+  "hello":      () => `Hello! 👋 Welcome to ${CONFIG.practiceName}. How can I help?`,
+  "thanks":     () => `You're very welcome! 😊 Is there anything else I can help with?`,
+  "thank":      () => `Happy to help! 😊 Don't forget you'll get an SMS reminder 24 hours before your appointment.`,
+  "parking":    () => `Yes — there's free parking right outside on the High Street, and a pay-and-display car park 2 minutes walk away. 🚗`,
+  "nhs":        () => `We do accept NHS patients for certain treatments. Call us on ${CONFIG.practicePhone} to check current availability. Would you like to book a private appointment in the meantime?`,
+};
+
+// Detect if patient is selecting a slot from a list
+function detectSlotSelection(text) {
+  const lower = text.toLowerCase();
+  return CONFIG.slots.find(s => lower.includes(s.toLowerCase().split(' at ')[0]) || lower.includes(s.toLowerCase()));
+}
+
+const fallback = [
+  `Thanks! For this query I'd recommend calling us on ${CONFIG.practicePhone} or I can book you a free consultation. Would that help? 😊`,
+  `Great question! The best way to get a full answer is to speak with our team. Shall I book you a quick consultation — free, no obligation? 📅`,
+  `I want to make sure you get the right answer. Can I take your name and number and have someone call you back? Or book you in for a free consultation this week! 😊`,
+];
+let fallbackIdx = 0;
+
+function getResponse(text) {
+  if (booking.active) return null; // handled by booking flow
+  const lower = text.toLowerCase();
+  for (const [key, fn] of Object.entries(responses)) {
+    if (lower.includes(key)) return fn();
+  }
+  // Check if they're picking a slot directly
+  const slot = detectSlotSelection(text);
+  if (slot) return null; // will trigger startBooking
+  return fallback[fallbackIdx++ % fallback.length];
+}
+
+// ── UI helpers ──────────────────────────────────────────────
+function getTime() { return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+function toggleSend() {
+  const val = document.getElementById('input').value.trim();
+  document.getElementById('send-btn').className = val ? 'send-btn active' : 'send-btn';
+}
+function switchTab(tab, el) {
+  ['chat','info','book'].forEach(t => {
+    const p = document.getElementById('panel-'+t);
+    p.style.display = 'none';
+  });
+  const panel = document.getElementById('panel-'+tab);
+  panel.style.display = tab === 'chat' ? 'flex' : 'block';
+  if (tab === 'chat') panel.style.flexDirection = 'column';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+function bookSlot(slot) {
+  switchTab('chat', document.querySelectorAll('.tab')[0]);
+  setTimeout(() => {
+    addMessage('user', `I'd like to book ${slot}`);
+    showTyping();
+    setTimeout(() => { removeTyping(); startBooking(slot); }, 1000);
+  }, 200);
+}
+function sendQuick(btn) {
+  const text = btn.textContent;
+  document.getElementById('quick-replies').style.display = 'none';
+  processMessage(text);
+}
+function sendMsg() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; toggleSend();
+  document.getElementById('quick-replies').style.display = 'none';
+  processMessage(text);
+}
+function processMessage(text) {
+  addMessage('user', text);
+  showTyping();
+
+  setTimeout(() => {
+    removeTyping();
+    if (booking.active) {
+      handleBookingStep(text);
+      return;
+    }
+    const slot = detectSlotSelection(text);
+    if (slot) { startBooking(slot); return; }
+    const reply = getResponse(text);
+    if (reply) addMessage('assistant', reply);
+  }, 900 + Math.random() * 700);
+}
+function addMessage(role, text) {
+  const messages = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = `msg-wrap ${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${role}`;
+  bubble.innerHTML = text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  const time = document.createElement('div');
+  time.className = 'time'; time.textContent = getTime();
+  wrap.appendChild(bubble); wrap.appendChild(time);
+  messages.appendChild(wrap);
+  messages.scrollTop = messages.scrollHeight;
+}
+function showTyping() {
+  const messages = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'typing-wrap'; wrap.id = 'typing';
+  wrap.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  messages.appendChild(wrap); messages.scrollTop = messages.scrollHeight;
+}
+function removeTyping() { const t = document.getElementById('typing'); if(t) t.remove(); }
+</script>
+</body>
+</html>
